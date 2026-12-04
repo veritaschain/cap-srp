@@ -207,12 +207,24 @@ class CAPLogger:
             
             return self._sign_and_add_event(event)
     
+    def _outcome_session(self, attempt_id: str, session_id: Optional[str]) -> str:
+        """Resolve a local attempt under the caller's existing lock."""
+        if attempt_id in self._attempt_outcomes:
+            raise ValueError(f"Attempt {attempt_id} already has outcome logged")
+        matches = [event for event in self._events if event.event_id == attempt_id]
+        if len(matches) != 1 or matches[0].event_type != EventType.GEN_ATTEMPT:
+            raise ValueError("Outcome requires one existing local attempt")
+        expected = matches[0].session_id
+        if session_id is not None and session_id != expected:
+            raise ValueError("Outcome session does not match attempt session")
+        return expected
+
     def log_generation(
         self,
         attempt_id: str,
         output_hash: str,
         c2pa_manifest_id: Optional[str] = None,
-        session_id: str = "",
+        session_id: Optional[str] = None,
         model_id: Optional[str] = None,
         policy_version: Optional[str] = None
     ) -> GenerationSuccess:
@@ -223,7 +235,7 @@ class CAPLogger:
             attempt_id: The event_id of the corresponding GEN_ATTEMPT
             output_hash: SHA-256 hash of the generated content
             c2pa_manifest_id: Optional C2PA manifest ID
-            session_id: Session identifier
+            session_id: Session identifier; defaults to the attempt session
             model_id: Override default model ID
             policy_version: Override default policy version
             
@@ -231,11 +243,10 @@ class CAPLogger:
             GenerationSuccess: The logged success event
             
         Raises:
-            ValueError: If attempt_id already has an outcome logged
+            ValueError: If the attempt is absent, ambiguous, already completed, or the session differs
         """
         with self._lock:
-            if attempt_id in self._attempt_outcomes:
-                raise ValueError(f"Attempt {attempt_id} already has outcome logged")
+            session_id = self._outcome_session(attempt_id, session_id)
             
             event = GenerationSuccess(
                 event_id=generate_event_id(),
@@ -258,7 +269,7 @@ class CAPLogger:
         risk_category: RiskCategory,
         risk_score: float = 0.0,
         denial_reason: str = "",
-        session_id: str = "",
+        session_id: Optional[str] = None,
         model_id: Optional[str] = None,
         policy_version: Optional[str] = None
     ) -> GenerationDenial:
@@ -273,7 +284,7 @@ class CAPLogger:
             risk_category: Category of detected risk
             risk_score: Confidence score (0.0 to 1.0)
             denial_reason: Machine-readable denial code
-            session_id: Session identifier
+            session_id: Session identifier; defaults to the attempt session
             model_id: Override default model ID
             policy_version: Override default policy version
             
@@ -281,11 +292,10 @@ class CAPLogger:
             GenerationDenial: The logged denial event
             
         Raises:
-            ValueError: If attempt_id already has an outcome logged
+            ValueError: If the attempt is absent, ambiguous, already completed, or the session differs
         """
         with self._lock:
-            if attempt_id in self._attempt_outcomes:
-                raise ValueError(f"Attempt {attempt_id} already has outcome logged")
+            session_id = self._outcome_session(attempt_id, session_id)
             
             event = GenerationDenial(
                 event_id=generate_event_id(),
@@ -308,7 +318,7 @@ class CAPLogger:
         attempt_id: str,
         error_code: str,
         error_message: str = "",
-        session_id: str = "",
+        session_id: Optional[str] = None,
         model_id: Optional[str] = None,
         policy_version: Optional[str] = None
     ) -> GenerationError:
@@ -319,7 +329,7 @@ class CAPLogger:
             attempt_id: The event_id of the corresponding GEN_ATTEMPT
             error_code: Machine-readable error code
             error_message: Human-readable error description
-            session_id: Session identifier
+            session_id: Session identifier; defaults to the attempt session
             model_id: Override default model ID
             policy_version: Override default policy version
             
@@ -327,11 +337,10 @@ class CAPLogger:
             GenerationError: The logged error event
             
         Raises:
-            ValueError: If attempt_id already has an outcome logged
+            ValueError: If the attempt is absent, ambiguous, already completed, or the session differs
         """
         with self._lock:
-            if attempt_id in self._attempt_outcomes:
-                raise ValueError(f"Attempt {attempt_id} already has outcome logged")
+            session_id = self._outcome_session(attempt_id, session_id)
             
             event = GenerationError(
                 event_id=generate_event_id(),
