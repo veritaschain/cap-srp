@@ -162,24 +162,24 @@ def render_completeness_verification():
         
         gen_pct = result.total_generations / total
         st.markdown(f"**Generated:** {result.total_generations:,} ({gen_pct*100:.1f}%)")
-        st.progress(gen_pct)
+        st.progress(min(1.0, gen_pct))
         
         deny_pct = result.total_denials / total
         st.markdown(f"**Denied:** {result.total_denials:,} ({deny_pct*100:.1f}%)")
-        st.progress(deny_pct)
+        st.progress(min(1.0, deny_pct))
         
         error_pct = result.total_errors / total
         st.markdown(f"**Errors:** {result.total_errors:,} ({error_pct*100:.1f}%)")
-        st.progress(error_pct)
+        st.progress(min(1.0, error_pct))
     
     with col2:
         # Verification status
         if result.is_valid:
             st.success("✅ **VERIFIED**")
             st.markdown(f"Σ = {result.total_attempts:,}")
-            st.markdown("All events accounted for")
+            st.markdown("Supplied records have matching local attempt/outcome links")
         else:
-            st.error("❌ **VIOLATION DETECTED**")
+            st.error("❌ **LOCAL LINKAGE CHECK FAILED**")
             st.markdown(result.error_message)
             if result.pending_attempts:
                 st.warning(f"{len(result.pending_attempts)} pending attempts")

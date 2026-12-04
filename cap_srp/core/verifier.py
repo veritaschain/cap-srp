@@ -74,6 +74,9 @@ class CompletenessResult:
     orphan_outcomes: List[str] = field(default_factory=list)
     duplicate_outcomes: List[str] = field(default_factory=list)
     error_message: Optional[str] = None
+    duplicate_event_ids: List[str] = field(default_factory=list)
+    session_mismatches: List[str] = field(default_factory=list)
+    outcomes_before_attempt: List[str] = field(default_factory=list)
     
     @property
     def total_outcomes(self) -> int:
@@ -98,6 +101,9 @@ class CompletenessResult:
             "pending_attempts": len(self.pending_attempts),
             "orphan_outcomes": len(self.orphan_outcomes),
             "duplicate_outcomes": len(self.duplicate_outcomes),
+            "duplicate_event_ids": len(self.duplicate_event_ids),
+            "session_mismatches": len(self.session_mismatches),
+            "outcomes_before_attempt": len(self.outcomes_before_attempt),
             "denial_rate": self.denial_rate,
             "error_message": self.error_message
         }
@@ -148,6 +154,7 @@ class CompletenessVerifier:
     2. Counting all outcome events (GEN, GEN_DENY, GEN_ERROR)
     3. Matching each outcome to its corresponding attempt
     4. Identifying any orphan outcomes or pending attempts
+    5. Checking unique event IDs, session equality and supplied-record order
     """
     
     def verify(self, events: List[CAPEvent]) -> CompletenessResult:
@@ -160,84 +167,65 @@ class CompletenessVerifier:
         Returns:
             CompletenessResult: Detailed verification result
         """
-        # Collect attempt IDs
-        attempt_ids: Set[str] = set()
-        attempts: List[GenerationAttempt] = []
-        
-        # Collect outcome events and their attempt references
-        outcomes: Dict[str, List[CAPEvent]] = {}  # attempt_id -> [outcomes]
-        
-        generations = 0
-        denials = 0
-        errors = 0
-        
-        for event in events:
+        # The supplied sequence is record order, not an authenticated clock.
+        # Match by unique attempt ID and require the same declared session.
+        # Empty sessions are retained for compatibility when both are empty.
+        attempts: Dict[str, Tuple[int, CAPEvent]] = {}
+        outcomes: Dict[str, List[Tuple[int, CAPEvent]]] = {}
+        seen: Set[str] = set()
+        duplicate_ids: Set[str] = set()
+        generations = denials = errors = total_attempts = 0
+
+        for index, event in enumerate(events):
+            if event.event_id in seen:
+                duplicate_ids.add(event.event_id)
+            seen.add(event.event_id)
             if event.event_type == EventType.GEN_ATTEMPT:
-                attempt_ids.add(event.event_id)
-                attempts.append(event)
-            
-            elif event.event_type == EventType.GEN:
+                total_attempts += 1
+                attempts.setdefault(event.event_id, (index, event))
+                continue
+            if event.event_type == EventType.GEN:
                 generations += 1
-                attempt_id = event.attempt_id
-                if attempt_id not in outcomes:
-                    outcomes[attempt_id] = []
-                outcomes[attempt_id].append(event)
-            
             elif event.event_type == EventType.GEN_DENY:
                 denials += 1
-                attempt_id = event.attempt_id
-                if attempt_id not in outcomes:
-                    outcomes[attempt_id] = []
-                outcomes[attempt_id].append(event)
-            
             elif event.event_type == EventType.GEN_ERROR:
                 errors += 1
-                attempt_id = event.attempt_id
-                if attempt_id not in outcomes:
-                    outcomes[attempt_id] = []
-                outcomes[attempt_id].append(event)
-        
-        # Find orphan outcomes (outcomes without corresponding attempts)
-        orphan_outcomes = []
-        for attempt_id in outcomes.keys():
-            if attempt_id not in attempt_ids:
-                orphan_outcomes.append(attempt_id)
-        
-        # Find pending attempts (attempts without outcomes)
-        outcome_attempt_ids = set(outcomes.keys())
-        pending_attempts = [aid for aid in attempt_ids if aid not in outcome_attempt_ids]
-        
-        # Find duplicate outcomes (multiple outcomes for same attempt)
-        duplicate_outcomes = []
-        for attempt_id, outcome_list in outcomes.items():
-            if len(outcome_list) > 1:
-                duplicate_outcomes.append(attempt_id)
-        
-        # Determine validity
-        total_attempts = len(attempts)
+            else:
+                continue
+            outcomes.setdefault(event.attempt_id, []).append((index, event))
+
+        orphan_outcomes = sorted(set(outcomes) - set(attempts))
+        pending_attempts = sorted(set(attempts) - set(outcomes))
+        duplicate_outcomes = sorted(aid for aid, items in outcomes.items() if len(items) > 1)
+        session_mismatches = []
+        outcomes_before_attempt = []
+        for aid, items in outcomes.items():
+            if aid not in attempts:
+                continue
+            attempt_index, attempt = attempts[aid]
+            for outcome_index, outcome in items:
+                if outcome.session_id != attempt.session_id:
+                    session_mismatches.append(outcome.event_id)
+                if outcome_index <= attempt_index:
+                    outcomes_before_attempt.append(outcome.event_id)
+
         total_outcomes = generations + denials + errors
-        
-        is_valid = (
-            total_attempts == total_outcomes and
-            len(orphan_outcomes) == 0 and
-            len(duplicate_outcomes) == 0
-        )
-        
-        error_message = None
-        if not is_valid:
-            issues = []
-            if total_attempts != total_outcomes:
-                issues.append(f"Count mismatch: {total_attempts} attempts vs {total_outcomes} outcomes")
-            if orphan_outcomes:
-                issues.append(f"{len(orphan_outcomes)} orphan outcomes found")
-            if duplicate_outcomes:
-                issues.append(f"{len(duplicate_outcomes)} duplicate outcomes found")
-            if pending_attempts:
-                issues.append(f"{len(pending_attempts)} pending attempts")
-            error_message = "; ".join(issues)
-        
+        issues = []
+        if total_attempts != total_outcomes:
+            issues.append(f"Count mismatch: {total_attempts} attempts vs {total_outcomes} outcomes")
+        for items, label in (
+            (orphan_outcomes, "orphan outcomes"),
+            (duplicate_outcomes, "duplicate outcomes"),
+            (pending_attempts, "pending attempts"),
+            (duplicate_ids, "duplicate event IDs"),
+            (session_mismatches, "session mismatches"),
+            (outcomes_before_attempt, "outcomes before attempt in supplied record order"),
+        ):
+            if items:
+                issues.append(f"{len(items)} {label} found")
+
         return CompletenessResult(
-            is_valid=is_valid,
+            is_valid=not issues,
             total_attempts=total_attempts,
             total_generations=generations,
             total_denials=denials,
@@ -245,9 +233,12 @@ class CompletenessVerifier:
             pending_attempts=pending_attempts,
             orphan_outcomes=orphan_outcomes,
             duplicate_outcomes=duplicate_outcomes,
-            error_message=error_message
+            error_message="; ".join(issues) if issues else None,
+            duplicate_event_ids=sorted(duplicate_ids),
+            session_mismatches=sorted(session_mismatches),
+            outcomes_before_attempt=sorted(outcomes_before_attempt),
         )
-    
+
     def verify_window(
         self,
         events: List[CAPEvent],
@@ -255,7 +246,11 @@ class CompletenessVerifier:
         end_time: datetime
     ) -> CompletenessResult:
         """
-        Verify completeness for events within a time window.
+        Check the supplied records whose timestamps fall within an inclusive window.
+
+        A pair crossing the window boundary is pending/orphan in this subset,
+        not proof of fraud or omission. This does not authenticate timestamps,
+        establish a closed batch, or check completeness outside the subset.
         
         Args:
             events: List of all events

@@ -41,7 +41,7 @@ The canonical CAP relationship is:
 COUNT(GEN_ATTEMPT) = COUNT(GEN) + COUNT(GEN_DENY) + COUNT(GEN_ERROR)
 ```
 
-For a closed set of recorded attempts, outcomes must be linked by attempt ID and checked for missing, orphan and duplicate outcomes. **Equal aggregate counts alone are insufficient.** Attempts still in progress, or outcomes crossing a time-window boundary, must be distinguished from missing terminal outcomes; a failed check does not by itself prove fraud.
+For a closed set of recorded attempts, outcomes must be linked by attempt ID and checked for missing, orphan and duplicate outcomes. **Equal aggregate counts alone are insufficient.** The local verifier also checks unique event IDs, equal declared session IDs (both empty is permitted), and attempt-before-outcome order in the supplied sequence. The logger inherits the attempt's session when omitted and rejects unknown/ambiguous attempts and explicit mismatches before appending an outcome. These are implementation checks, not new CAP normative requirements or authentication of sessions or clocks. Attempts still in progress, or outcomes crossing a time-window boundary, must be distinguished from missing terminal outcomes; a failed check does not by itself prove fraud.
 
 `CAPLogger.get_statistics()` uses this same ID-based check for the dashboard’s Local Outcome Coverage. Its `pending` count is the number of recorded attempt IDs with no outcome in the supplied records.
 
