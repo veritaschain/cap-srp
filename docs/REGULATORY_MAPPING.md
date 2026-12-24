@@ -21,6 +21,23 @@ Refusal records may support assessment of logging, oversight and audit obligatio
 
 The code has no end-to-end TSA submission/receipt verification path. Retention, access control, removal workflows, privacy protection, deployment scope and applicable legal duties require separate implementation and assessment. Report PASS labels concern local checks only.
 
+## EU AI Act Article 5(1), points (ba) and (bb)
+
+Added 25 December 2026. Since 2 December 2026, Article 5(1) of Regulation (EU) 2024/1689
+prohibits, in points (ba) and (bb), AI systems that generate or manipulate non-consensual
+intimate material of an identifiable person or child sexual abuse material. The points
+were inserted by [Regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj).
+For a system whose intended purpose is something else, Article 5(1a)(a)(ii) turns on
+whether the system has reasonable and adequate technical safety measures and other
+safeguards.
+
+Refusal records of the kind this PoC produces (`GEN_DENY` with `NCII_RISK` or
+`CSAM_RISK`) may be relevant material for that assessment. They show what was recorded
+about the recorded requests. They do not show that a safeguard was adequate or reliable,
+or that no such material was generated outside the record, and this PoC is not a safety
+measure: it refuses and filters nothing. The provision is summarised, with its limits,
+in the [CAP mapping for the EU AI Act](https://github.com/veritaschain/cap-spec/blob/main/docs/Regulatory-Mapping/EU-AI-Act.md).
+
 ## Canonical references
 
 - [CAP regulatory relevance notes](https://github.com/veritaschain/cap-spec#regulatory-alignment)
