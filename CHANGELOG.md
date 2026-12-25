@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Disclose the published review mapping, unresolved divergences and lack of established conformance.
 - Limit completeness claims to recorded/anchored scope; disclose pre-measurement drops and PoC anchoring limitations.
 - Replace unconditional legal compliance labels in the CLI and dashboard with local evidence results.
+- Correct the 0.1.0 entry "ISO/IEC 24970:2025 compatible" below. ISO/IEC 24970 has not been published: ISO lists it at stage 60.00 (under publication) dated 24 October 2026, so no edition year applies, and no compatibility assessment was made. The 0.1.0 entry is kept as released.
+- Add EU AI Act Article 5(1), points (ba) and (bb), in application since 2 December 2026, to the regulatory relevance notes, with the limits of refusal records as evidence.
 
 ### Added
 - Initial project structure

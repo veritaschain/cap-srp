@@ -250,12 +250,12 @@ def generate(prompt: str, user_id: str):
 - **RFC 6962**: Certificate Transparency (Merkle tree design)
 - **RFC 3161**: Time-Stamp Protocol (external anchoring)
 - **RFC 8032**: Ed25519 signatures
-- **ISO/IEC 24970:2025**: AI System Logging (complementary)
-- **EU AI Act Article 12**: Record-keeping requirements
+- **ISO/IEC 24970** (AI system logging): not yet published. ISO lists it at stage 60.00 (under publication) dated 24 October 2026; this line previously read "ISO/IEC 24970:2025". No compatibility with it has been assessed
+- **EU AI Act Article 12**: Record-keeping requirements for high-risk AI systems. See the [regulatory relevance notes](REGULATORY_MAPPING.md); no compliance is claimed
 
 ## Future Extensions
 
-1. **Post-Quantum Cryptography**: Migration path to Dilithium signatures
+1. **Post-Quantum Cryptography**: Migration path to ML-DSA signatures (FIPS 204, derived from CRYSTALS-Dilithium)
 2. **Multi-Log Transparency**: Multiple independent witnesses
 3. **Zero-Knowledge Proofs**: Prove denial without revealing category
 4. **Regulatory APIs**: Direct feeds to supervisory authorities
